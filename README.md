@@ -13,7 +13,7 @@ Node.js 20 yoki undan yangi versiya kerak. Tashqi kutubxona o‘rnatilmaydi.
 
 ```bash
 node src/demo.js   # qabul va rad holati
-npm test           # avtomatik sinov
+node --test           # avtomatik sinov
 ```
 
 ## Hujjatlar
