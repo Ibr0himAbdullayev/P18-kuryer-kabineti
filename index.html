@@ -1,0 +1,73 @@
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>P18 Kuryer kabineti</title>
+<meta name="claude:search" content="Kuryer kabineti o‘quv prototipi: sotuvchi, dispetcher, kuryer va xaridor ekranlari. Jo‘natma holati va qayta yetkazish vaqti sinab ko‘riladi.">
+<style>
+:root{--bg:#eef2f6;--card:#fff;--ink:#162436;--mut:#53657a;--line:#c9d3df;--acc:#1458c9;--bad:#b3261e;--ok:#146c43;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1722;--card:#182333;--ink:#e8eef6;--mut:#a5b4c6;--line:#34445a;--acc:#78aaff;--bad:#ff9c94;--ok:#79d4a3;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1722;--card:#182333;--ink:#e8eef6;--mut:#a5b4c6;--line:#34445a;--acc:#78aaff;--bad:#ff9c94;--ok:#79d4a3;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:16px}h1{font-size:1.3rem}h2{font-size:1.15rem;margin:0 0 8px}
+nav{display:flex;flex-wrap:wrap;gap:6px}nav a{padding:8px 12px;border:1px solid var(--line);border-radius:6px;color:var(--ink);text-decoration:none}nav a.on{border-color:var(--acc);color:var(--acc);font-weight:700}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:12px}
+input,select,button{font:inherit;width:100%;padding:10px;margin:4px 0 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+button{background:var(--acc);color:var(--card);border:0;font-weight:700;cursor:pointer}
+ol{border-left:3px solid var(--acc);padding-left:24px}li{margin-bottom:8px}small{color:var(--mut)}
+#msg{margin-top:12px;font-weight:700}.bad{color:var(--bad)}.ok{color:var(--ok)}
+body{background:radial-gradient(900px 320px at 50% -80px,color-mix(in srgb,var(--acc) 22%,transparent),transparent),var(--bg)}
+h1{font-size:1.9rem;letter-spacing:-.02em;margin:8px 0 0}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:14px;padding:5px;background:var(--card);border-radius:14px;box-shadow:0 4px 18px #0001}
+nav a{border:0;border-radius:10px;text-align:center;padding:9px 2px;font-size:.88rem}nav a.on{background:var(--acc);color:var(--card)}
+section{border-radius:18px;padding:20px;box-shadow:0 12px 32px #1624361a}
+input,select{border-radius:10px;padding:12px}button{border-radius:12px;padding:13px}
+button:hover{filter:brightness(1.1)}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#reset{background:transparent;color:var(--mut);border:1px solid var(--line);margin-top:14px}
+#msg:not(:empty){padding:12px 14px;border-radius:12px;background:var(--card);border-left:5px solid currentColor}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:0 0 14px;font-size:.75rem;color:var(--mut)}
+.steps span{border-top:5px solid var(--line);padding-top:5px}.steps .d{border-color:var(--acc);color:var(--ink)}
+</style></head><body><main>
+<h1>Kuryer kabineti</h1><small>O‘quv prototipi. Ma’lumot faqat shu brauzerda saqlanadi.</small>
+<nav id="nav"></nav><div id="msg" role="status"></div><div id="view"></div>
+<button id="reset">Namoyishni qaytadan boshlash</button>
+</main><script type="module">
+import { reschedule } from './src/rules.js';
+const $=s=>document.querySelector(s),tabs={seller:'Sotuvchi',disp:'Dispetcher',courier:'Kuryer',track:'Xaridor'};
+let S=null;try{S=JSON.parse(localStorage.getItem('p18'))}catch(e){}
+const save=()=>{try{localStorage.setItem('p18',JSON.stringify(S))}catch(e){}};
+const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=t=>t.replace('T',' ');
+const local=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16);
+const log=t=>S.h.push([local(new Date()),t]);
+const say=(t,c)=>{$('#msg').textContent=t;$('#msg').className=c};
+const form=(id,body,btn)=>`<form id="${id}" novalidate>${body}<button>${btn}</button></form>`;
+const steps=()=>{const n={'Yangi':1,'Biriktirildi':2,'Qayta rejalashtirildi':2,'Olib ketildi':3,'Bajarilmadi':3,'Topshirildi':4}[S.st];return '<div class="steps">'+['Yaratildi','Biriktirildi','Yo‘lda','Topshirildi'].map((x,i)=>`<span class="${i<n?'d':''}">${x}</span>`).join('')+'</div>'};
+const info=()=>steps()+`<p><b>№ ${esc(S.no)}</b>, ${esc(S.addr)}<br>Yetkazish vaqti: ${fmt(S.time)}<br>Holat: <b>${S.st}</b></p>`;
+function page(){return location.hash.slice(1) in tabs?location.hash.slice(1):'seller'}
+function render(){
+ const p=page();$('#nav').innerHTML=Object.entries(tabs).map(([k,v])=>`<a href="#${k}" class="${k==p?'on':''}">${v}</a>`).join('');
+ let h=`<h2>${tabs[p]} ekrani</h2>`;
+ if(p=='seller')h+=S?info()+'<p>Buyurtma kiritilgan. Endi dispetcher kuryer biriktiradi.</p>':form('new','<label>Buyurtma raqami<input name="no" value="A-1024"></label><label>Manzil<input name="addr" value="Chilonzor 5, 12-uy"></label><label>Yetkazish vaqti<input type="datetime-local" name="time" value="'+local(new Date(Date.now()+36e5*3))+'"></label>','Buyurtmani saqlash');
+ else if(!S)h+='<p>Hali buyurtma yo‘q. Avval Sotuvchi ekranida buyurtma kiriting.</p>';
+ else{h+=info();
+  if(p=='disp'){
+   if(S.st=='Yangi')h+=form('assign','<label>Kuryer<select name="c"><option>Jasur</option><option>Dilnoza</option></select></label>','Kuryerga biriktirish');
+   else if(S.st=='Bajarilmadi')h+=`<p>Sabab: ${S.why}</p>`+form('again','<label>Yangi yetkazish vaqti<input type="datetime-local" name="time"></label>','Yangi vaqtni belgilash');
+   else h+='<p>Hozir dispetcherdan amal talab qilinmaydi.</p>';
+   if(S.old)h+=`<p>Ko‘chirilgan: ${fmt(S.old)} dan ${fmt(S.time)} ga</p>`}
+  if(p=='courier'){
+   if(S.st=='Biriktirildi'||S.st=='Qayta rejalashtirildi')h+=form('pick','','Olib ketdim');
+   else if(S.st=='Olib ketildi')h+=form('done','','Topshirdim')+form('fail','<label>Muvaffaqiyatsizlik sababi<select name="why"><option value="">Sababni tanlang</option><option>Qabul qiluvchi manzilda yo‘q</option><option>Manzil noto‘g‘ri</option><option>Telefonga javob bermadi</option></select></label>','Urinish bajarilmadi');
+   else h+='<p>Hozir kuryer uchun amal yo‘q.</p>'}
+  if(p=='track')h+='<h2>Holatlar tarixi</h2><ol>'+S.h.map(([t,x])=>`<li>${x}<br><small>${fmt(t)}</small></li>`).join('')+'</ol>';
+ }
+ $('#view').innerHTML='<section>'+h+'</section>';
+}
+addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));
+ if(f.id=='new'){if(!d.no.trim()||!d.addr.trim()||!d.time)return say('Saqlanmadi: maydon bo‘sh. Barcha maydonlarni to‘ldiring.','bad');S={...d,st:'Yangi',h:[]};log('Buyurtma yaratildi')}
+ if(f.id=='assign'){S.st='Biriktirildi';log('Kuryer biriktirildi: '+d.c)}
+ if(f.id=='pick'){S.st='Olib ketildi';log('Kuryer jo‘natmani olib ketdi')}
+ if(f.id=='done'){S.st='Topshirildi';log('Jo‘natma topshirildi')}
+ if(f.id=='fail'){if(!d.why)return say('Rad etildi: sabab tanlanmagan. Sababni tanlab, qayta bosing.','bad');S.st='Bajarilmadi';S.why=d.why;log('Urinish bajarilmadi: '+d.why)}
+ if(f.id=='again'){const r=reschedule({status:'failed',time:S.time,history:[]},d.time);if(!r.ok)return say('Rad etildi: '+r.reason,'bad');S.old=S.time;S.time=r.order.time;S.st='Qayta rejalashtirildi';log('Yangi vaqt: '+fmt(d.time))}
+ save();render();say('Qabul qilindi. Holat: '+S.st,'ok')});
+$('#reset').onclick=()=>{S=null;save();location.hash='seller';render();say('','')};
+addEventListener('hashchange',()=>{say('','');render()});render();
+</script></body></html>
