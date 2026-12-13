@@ -1,73 +1,1807 @@
-<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>P18 Kuryer kabineti</title>
-<meta name="claude:search" content="Kuryer kabineti o‘quv prototipi: sotuvchi, dispetcher, kuryer va xaridor ekranlari. Jo‘natma holati va qayta yetkazish vaqti sinab ko‘riladi.">
-<style>
-:root{--bg:#eef2f6;--card:#fff;--ink:#162436;--mut:#53657a;--line:#c9d3df;--acc:#1458c9;--bad:#b3261e;--ok:#146c43;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1722;--card:#182333;--ink:#e8eef6;--mut:#a5b4c6;--line:#34445a;--acc:#78aaff;--bad:#ff9c94;--ok:#79d4a3;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#0f1722;--card:#182333;--ink:#e8eef6;--mut:#a5b4c6;--line:#34445a;--acc:#78aaff;--bad:#ff9c94;--ok:#79d4a3;color-scheme:dark}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:620px;margin:auto;padding:16px}h1{font-size:1.3rem}h2{font-size:1.15rem;margin:0 0 8px}
-nav{display:flex;flex-wrap:wrap;gap:6px}nav a{padding:8px 12px;border:1px solid var(--line);border-radius:6px;color:var(--ink);text-decoration:none}nav a.on{border-color:var(--acc);color:var(--acc);font-weight:700}
-section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:12px}
-input,select,button{font:inherit;width:100%;padding:10px;margin:4px 0 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
-button{background:var(--acc);color:var(--card);border:0;font-weight:700;cursor:pointer}
-ol{border-left:3px solid var(--acc);padding-left:24px}li{margin-bottom:8px}small{color:var(--mut)}
-#msg{margin-top:12px;font-weight:700}.bad{color:var(--bad)}.ok{color:var(--ok)}
-body{background:radial-gradient(900px 320px at 50% -80px,color-mix(in srgb,var(--acc) 22%,transparent),transparent),var(--bg)}
-h1{font-size:1.9rem;letter-spacing:-.02em;margin:8px 0 0}
-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:14px;padding:5px;background:var(--card);border-radius:14px;box-shadow:0 4px 18px #0001}
-nav a{border:0;border-radius:10px;text-align:center;padding:9px 2px;font-size:.88rem}nav a.on{background:var(--acc);color:var(--card)}
-section{border-radius:18px;padding:20px;box-shadow:0 12px 32px #1624361a}
-input,select{border-radius:10px;padding:12px}button{border-radius:12px;padding:13px}
-button:hover{filter:brightness(1.1)}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-#reset{background:transparent;color:var(--mut);border:1px solid var(--line);margin-top:14px}
-#msg:not(:empty){padding:12px 14px;border-radius:12px;background:var(--card);border-left:5px solid currentColor}
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:0 0 14px;font-size:.75rem;color:var(--mut)}
-.steps span{border-top:5px solid var(--line);padding-top:5px}.steps .d{border-color:var(--acc);color:var(--ink)}
-</style></head><body><main>
-<h1>Kuryer kabineti</h1><small>O‘quv prototipi. Ma’lumot faqat shu brauzerda saqlanadi.</small>
-<nav id="nav"></nav><div id="msg" role="status"></div><div id="view"></div>
-<button id="reset">Namoyishni qaytadan boshlash</button>
-</main><script type="module">
-import { reschedule } from './src/rules.js';
-const $=s=>document.querySelector(s),tabs={seller:'Sotuvchi',disp:'Dispetcher',courier:'Kuryer',track:'Xaridor'};
-let S=null;try{S=JSON.parse(localStorage.getItem('p18'))}catch(e){}
-const save=()=>{try{localStorage.setItem('p18',JSON.stringify(S))}catch(e){}};
-const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-const fmt=t=>t.replace('T',' ');
-const local=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16);
-const log=t=>S.h.push([local(new Date()),t]);
-const say=(t,c)=>{$('#msg').textContent=t;$('#msg').className=c};
-const form=(id,body,btn)=>`<form id="${id}" novalidate>${body}<button>${btn}</button></form>`;
-const steps=()=>{const n={'Yangi':1,'Biriktirildi':2,'Qayta rejalashtirildi':2,'Olib ketildi':3,'Bajarilmadi':3,'Topshirildi':4}[S.st];return '<div class="steps">'+['Yaratildi','Biriktirildi','Yo‘lda','Topshirildi'].map((x,i)=>`<span class="${i<n?'d':''}">${x}</span>`).join('')+'</div>'};
-const info=()=>steps()+`<p><b>№ ${esc(S.no)}</b>, ${esc(S.addr)}<br>Yetkazish vaqti: ${fmt(S.time)}<br>Holat: <b>${S.st}</b></p>`;
-function page(){return location.hash.slice(1) in tabs?location.hash.slice(1):'seller'}
-function render(){
- const p=page();$('#nav').innerHTML=Object.entries(tabs).map(([k,v])=>`<a href="#${k}" class="${k==p?'on':''}">${v}</a>`).join('');
- let h=`<h2>${tabs[p]} ekrani</h2>`;
- if(p=='seller')h+=S?info()+'<p>Buyurtma kiritilgan. Endi dispetcher kuryer biriktiradi.</p>':form('new','<label>Buyurtma raqami<input name="no" value="A-1024"></label><label>Manzil<input name="addr" value="Chilonzor 5, 12-uy"></label><label>Yetkazish vaqti<input type="datetime-local" name="time" value="'+local(new Date(Date.now()+36e5*3))+'"></label>','Buyurtmani saqlash');
- else if(!S)h+='<p>Hali buyurtma yo‘q. Avval Sotuvchi ekranida buyurtma kiriting.</p>';
- else{h+=info();
-  if(p=='disp'){
-   if(S.st=='Yangi')h+=form('assign','<label>Kuryer<select name="c"><option>Jasur</option><option>Dilnoza</option></select></label>','Kuryerga biriktirish');
-   else if(S.st=='Bajarilmadi')h+=`<p>Sabab: ${S.why}</p>`+form('again','<label>Yangi yetkazish vaqti<input type="datetime-local" name="time"></label>','Yangi vaqtni belgilash');
-   else h+='<p>Hozir dispetcherdan amal talab qilinmaydi.</p>';
-   if(S.old)h+=`<p>Ko‘chirilgan: ${fmt(S.old)} dan ${fmt(S.time)} ga</p>`}
-  if(p=='courier'){
-   if(S.st=='Biriktirildi'||S.st=='Qayta rejalashtirildi')h+=form('pick','','Olib ketdim');
-   else if(S.st=='Olib ketildi')h+=form('done','','Topshirdim')+form('fail','<label>Muvaffaqiyatsizlik sababi<select name="why"><option value="">Sababni tanlang</option><option>Qabul qiluvchi manzilda yo‘q</option><option>Manzil noto‘g‘ri</option><option>Telefonga javob bermadi</option></select></label>','Urinish bajarilmadi');
-   else h+='<p>Hozir kuryer uchun amal yo‘q.</p>'}
-  if(p=='track')h+='<h2>Holatlar tarixi</h2><ol>'+S.h.map(([t,x])=>`<li>${x}<br><small>${fmt(t)}</small></li>`).join('')+'</ol>';
- }
- $('#view').innerHTML='<section>'+h+'</section>';
-}
-addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));
- if(f.id=='new'){if(!d.no.trim()||!d.addr.trim()||!d.time)return say('Saqlanmadi: maydon bo‘sh. Barcha maydonlarni to‘ldiring.','bad');S={...d,st:'Yangi',h:[]};log('Buyurtma yaratildi')}
- if(f.id=='assign'){S.st='Biriktirildi';log('Kuryer biriktirildi: '+d.c)}
- if(f.id=='pick'){S.st='Olib ketildi';log('Kuryer jo‘natmani olib ketdi')}
- if(f.id=='done'){S.st='Topshirildi';log('Jo‘natma topshirildi')}
- if(f.id=='fail'){if(!d.why)return say('Rad etildi: sabab tanlanmagan. Sababni tanlab, qayta bosing.','bad');S.st='Bajarilmadi';S.why=d.why;log('Urinish bajarilmadi: '+d.why)}
- if(f.id=='again'){const r=reschedule({status:'failed',time:S.time,history:[]},d.time);if(!r.ok)return say('Rad etildi: '+r.reason,'bad');S.old=S.time;S.time=r.order.time;S.st='Qayta rejalashtirildi';log('Yangi vaqt: '+fmt(d.time))}
- save();render();say('Qabul qilindi. Holat: '+S.st,'ok')});
-$('#reset').onclick=()=>{S=null;save();location.hash='seller';render();say('','')};
-addEventListener('hashchange',()=>{say('','');render()});render();
-</script></body></html>
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10b981">
+  <title>Kuryer kabineti</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS (YASHIL-OQ SHISHASIMON PALITRA)
+       ========================================================================== */
+    :root {
+      --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+      /* Matn ranglari */
+      --ink: #0f291e;
+      --mut: #4b6b5c;
+      --mut-soft: #6b8a7b;
+
+      /* Yashil-oq asosiy ranglar */
+      --em-50: #ecfdf5;
+      --em-100: #d1fae5;
+      --em-200: #a7f3d0;
+      --em-400: #34d399;
+      --em-500: #10b981;
+      --em-600: #059669;
+      --em-700: #047857;
+      --em-900: #064e3b;
+
+      /* Shishasimon (Glassmorphism) effektlar */
+      --glass-bg: rgba(255, 255, 255, 0.74);
+      --glass-bg-strong: rgba(255, 255, 255, 0.86);
+      --glass-border: rgba(255, 255, 255, 0.90);
+      --glass-mint-border: rgba(16, 185, 129, 0.22);
+      --glass-shadow: 0 10px 30px rgba(5, 150, 105, 0.10);
+      --glass-input: rgba(255, 255, 255, 0.82);
+
+      /* Holat ranglari */
+      --ok: #10b981;
+      --bad: #ef4444;
+      --go: #0ea5e9;
+
+      /* Sahifaga qarab yumshoq fon ranglari */
+      --screen-bg: linear-gradient(165deg, #ffffff 0%, #f0fdf4 48%, #d1fae5 100%);
+      --blob-1: rgba(52, 211, 153, 0.34);
+      --blob-2: rgba(167, 243, 208, 0.55);
+      --blob-3: rgba(16, 185, 129, 0.24);
+      color-scheme: light;
+    }
+
+    body[data-page="welcome"] {
+      --screen-bg: linear-gradient(165deg, #ffffff 0%, #ecfdf5 52%, #d1fae5 100%);
+      --blob-1: rgba(16, 185, 129, 0.30);
+      --blob-2: rgba(110, 231, 183, 0.45);
+      --blob-3: rgba(52, 211, 153, 0.26);
+    }
+
+    body[data-page="login"] {
+      --screen-bg: linear-gradient(165deg, #ffffff 0%, #f0fdf4 55%, #dcfce7 100%);
+      --blob-1: rgba(5, 150, 105, 0.22);
+      --blob-2: rgba(167, 243, 208, 0.48);
+      --blob-3: rgba(52, 211, 153, 0.22);
+    }
+
+    body[data-page="seller"] {
+      --screen-bg: linear-gradient(165deg, #ffffff 0%, #ecfdf5 50%, #d1fae5 100%);
+      --blob-1: rgba(16, 185, 129, 0.26);
+      --blob-2: rgba(134, 239, 172, 0.42);
+      --blob-3: rgba(5, 150, 105, 0.20);
+    }
+
+    body[data-page="disp"] {
+      --screen-bg: linear-gradient(165deg, #f8fffc 0%, #ecfdf5 55%, #ccfbf1 100%);
+      --blob-1: rgba(20, 184, 166, 0.26);
+      --blob-2: rgba(167, 243, 208, 0.46);
+      --blob-3: rgba(16, 185, 129, 0.22);
+    }
+
+    body[data-page="courier"] {
+      --screen-bg: linear-gradient(165deg, #ffffff 0%, #f0fdf4 48%, #bbf7d0 100%);
+      --blob-1: rgba(34, 197, 94, 0.26);
+      --blob-2: rgba(110, 231, 183, 0.44);
+      --blob-3: rgba(16, 185, 129, 0.24);
+    }
+
+    body[data-page="track"] {
+      --screen-bg: linear-gradient(165deg, #ffffff 0%, #ecfdf5 46%, #ccfbf1 100%);
+      --blob-1: rgba(13, 148, 136, 0.24);
+      --blob-2: rgba(153, 246, 228, 0.44);
+      --blob-3: rgba(52, 211, 153, 0.26);
+    }
+
+    /* ==========================================================================
+       2. GLOBAL RESET & BRIGHT GREEN-WHITE LAPTOP BACKDROP
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--ink);
+      overflow: hidden;
+      background: #ecfdf5;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    /* Noutbuk/kompyuter uchun yorqin yashil-oq jonli ambient fon */
+    .desktop-ambient {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 45%, #d1fae5 100%);
+      pointer-events: none;
+    }
+
+    .desktop-ambient::before,
+    .desktop-ambient::after {
+      content: "";
+      position: absolute;
+      width: 58vmax;
+      height: 58vmax;
+      border-radius: 50%;
+      filter: blur(95px);
+      opacity: 0.78;
+    }
+
+    .desktop-ambient::before {
+      top: -18vmax;
+      left: -10vmax;
+      background: radial-gradient(circle, rgba(52, 211, 153, 0.45), rgba(167, 243, 208, 0.15) 60%, transparent 72%);
+      animation: ambientDrift1 16s ease-in-out infinite alternate;
+    }
+
+    .desktop-ambient::after {
+      bottom: -20vmax;
+      right: -10vmax;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.36), rgba(209, 250, 229, 0.20) 60%, transparent 72%);
+      animation: ambientDrift2 19s ease-in-out infinite alternate;
+    }
+
+    @keyframes ambientDrift1 {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(10vmax, 8vmax) scale(1.12); }
+    }
+    @keyframes ambientDrift2 {
+      0% { transform: translate(0, 0) scale(1.06); }
+      100% { transform: translate(-10vmax, -7vmax) scale(0.94); }
+    }
+
+    /* ==========================================================================
+       3. SMARTPHONE FRAME (LAPTOP) & FULLSCREEN (MOBILE)
+       ========================================================================== */
+    .phone-frame {
+      position: relative;
+      z-index: 1;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .phone-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--screen-bg);
+    }
+
+    .status-bar,
+    .home-indicator,
+    .side-btn {
+      display: none;
+    }
+
+    /* Noutbuk va katta ekranlarda: markazdagi zamonaviy smartfon ramkasi */
+    @media (min-width: 520px) {
+      .phone-frame {
+        width: 408px;
+        height: min(840px, calc(100vh - 36px));
+        padding: 11px;
+        border-radius: 50px;
+        background: linear-gradient(145deg, #2d3b34 0%, #16201c 35%, #0d1411 70%, #24332c 100%);
+        box-shadow:
+          0 0 0 1px rgba(255, 255, 255, 0.55),
+          0 28px 70px rgba(4, 120, 87, 0.22),
+          0 12px 28px rgba(15, 41, 30, 0.20),
+          inset 0 0 0 2px rgba(0, 0, 0, 0.55);
+        overflow: visible;
+      }
+
+      /* Yon tugmalar */
+      .side-btn {
+        display: block;
+        position: absolute;
+        background: linear-gradient(180deg, #33433b, #141d19);
+        border-radius: 3px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      }
+      .side-btn.vol-up { left: -3px; top: 136px; width: 3px; height: 42px; }
+      .side-btn.vol-dn { left: -3px; top: 190px; width: 3px; height: 42px; }
+      .side-btn.power  { right: -3px; top: 164px; width: 3px; height: 64px; }
+
+      .phone-screen {
+        border-radius: 40px;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.65);
+      }
+
+      /* Yuqori Status Bar va Dynamic Island */
+      .status-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        position: relative;
+        z-index: 20;
+        flex-shrink: 0;
+        height: 44px;
+        padding: 10px 24px 0;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--ink);
+        user-select: none;
+      }
+
+      .dynamic-island {
+        position: absolute;
+        left: 50%;
+        top: 10px;
+        transform: translateX(-50%);
+        width: 108px;
+        height: 27px;
+        border-radius: 99px;
+        background: #0a0f0d;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding-right: 10px;
+      }
+
+      .dynamic-island::after {
+        content: "";
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 35%, #1e4d3b, #06140e 70%, #000 100%);
+      }
+
+      .status-icons {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .status-icons svg {
+        height: 12px;
+        width: auto;
+        fill: var(--ink);
+      }
+
+      /* Pastki Home Indicator */
+      .home-indicator {
+        display: block;
+        position: absolute;
+        bottom: 6px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 124px;
+        height: 4.5px;
+        border-radius: 99px;
+        background: rgba(15, 41, 30, 0.28);
+        z-index: 25;
+        pointer-events: none;
+      }
+    }
+
+    /* ==========================================================================
+       4. ANIMATED GREEN-WHITE BACKGROUND INSIDE PHONE
+       ========================================================================== */
+    .bg-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .mesh-blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(52px);
+      transition: background 0.8s ease;
+      will-change: transform;
+    }
+
+    .mesh-blob.b1 {
+      width: 260px;
+      height: 260px;
+      top: -60px;
+      left: -60px;
+      background: var(--blob-1);
+      animation: blobFloat1 11s ease-in-out infinite alternate;
+    }
+
+    .mesh-blob.b2 {
+      width: 250px;
+      height: 250px;
+      top: 36%;
+      right: -80px;
+      background: var(--blob-2);
+      animation: blobFloat2 13s ease-in-out infinite alternate;
+    }
+
+    .mesh-blob.b3 {
+      width: 280px;
+      height: 280px;
+      bottom: -80px;
+      left: -40px;
+      background: var(--blob-3);
+      animation: blobFloat3 15s ease-in-out infinite alternate;
+    }
+
+    @keyframes blobFloat1 {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(45px, 60px) scale(1.15); }
+    }
+    @keyframes blobFloat2 {
+      0% { transform: translate(0, 0) scale(1.05); }
+      100% { transform: translate(-50px, -40px) scale(0.92); }
+    }
+    @keyframes blobFloat3 {
+      0% { transform: translate(0, 0) scale(0.96); }
+      100% { transform: translate(55px, -50px) scale(1.14); }
+    }
+
+    #bg-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ==========================================================================
+       5. APP SHELL (HEADER, SCROLLABLE MAIN, GLASS NAV, TOAST)
+       ========================================================================== */
+    #app {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      flex-shrink: 0;
+      margin: 8px 14px 8px;
+      padding: 13px 16px;
+      border-radius: 22px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow), inset 0 1px 0 #ffffff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    @media (max-width: 519px) {
+      header {
+        margin-top: calc(env(safe-area-inset-top, 0px) + 12px);
+      }
+    }
+
+    header small {
+      display: block;
+      font-size: 0.77rem;
+      font-weight: 600;
+      color: var(--em-600);
+    }
+
+    header h1 {
+      margin: 1px 0 0;
+      font-size: 1.28rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .av {
+      width: 44px;
+      height: 44px;
+      border-radius: 15px;
+      background: linear-gradient(135deg, var(--em-500), var(--em-600));
+      border: 2px solid #ffffff;
+      box-shadow: 0 6px 16px rgba(16, 185, 129, 0.30);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+
+    main {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 6px 14px 18px;
+      scroll-behavior: smooth;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(16, 185, 129, 0.30) transparent;
+    }
+
+    main::-webkit-scrollbar { width: 4px; }
+    main::-webkit-scrollbar-track { background: transparent; }
+    main::-webkit-scrollbar-thumb {
+      background: rgba(16, 185, 129, 0.30);
+      border-radius: 99px;
+    }
+
+    .page-enter {
+      animation: pageSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes pageSlideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       6. GREEN-WHITE GLASSMORPHISM CARDS, FORMS, BUTTONS & CHIPS
+       ========================================================================== */
+    .card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid var(--glass-border);
+      border-radius: 22px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: var(--glass-shadow), inset 0 1px 0 #ffffff;
+    }
+
+    h2 {
+      font-size: 1.04rem;
+      font-weight: 800;
+      margin: 0 0 10px;
+      color: var(--ink);
+    }
+
+    h3 {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--em-700);
+      margin: 16px 6px 8px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--mut);
+      font-weight: 600;
+      margin-top: 10px;
+    }
+
+    input, select {
+      width: 100%;
+      margin-top: 5px;
+      padding: 12px 13px;
+      border: 1.5px solid rgba(16, 185, 129, 0.22);
+      border-radius: 14px;
+      background: var(--glass-input);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.94rem;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+
+    input::placeholder { color: #8da89b; }
+
+    input:focus, select:focus {
+      outline: 0;
+      border-color: var(--em-500);
+      background: #ffffff;
+      box-shadow: 0 0 0 3.5px rgba(16, 185, 129, 0.18);
+    }
+
+    button {
+      width: 100%;
+      margin-top: 13px;
+      padding: 13px 16px;
+      border: 0;
+      border-radius: 16px;
+      font: inherit;
+      font-weight: 700;
+      color: #ffffff;
+      background: linear-gradient(135deg, var(--em-500), var(--em-600));
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    button:hover { filter: brightness(1.04); }
+    button:active { transform: scale(0.975); }
+
+    button.alt {
+      background: #fef2f2;
+      color: #dc2626;
+      border: 1.5px solid #fecaca;
+      box-shadow: none;
+    }
+
+    #reset {
+      margin-top: 6px;
+      background: rgba(255, 255, 255, 0.68);
+      color: var(--mut);
+      border: 1.5px dashed rgba(16, 185, 129, 0.38);
+      box-shadow: none;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      font-weight: 600;
+      font-size: 0.87rem;
+      padding: 11px 14px;
+    }
+
+    /* Tezkor demo kirish tugmachalari */
+    .demo-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .demo-pill {
+      width: auto;
+      margin: 0;
+      padding: 6px 12px;
+      border-radius: 99px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: var(--em-50);
+      border: 1px solid rgba(16, 185, 129, 0.30);
+      color: var(--em-700);
+      box-shadow: none;
+      cursor: pointer;
+    }
+
+    .demo-pill:hover {
+      background: var(--em-100);
+    }
+
+    /* Status chiplari */
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 11px;
+      border-radius: 99px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+    }
+
+    .chip.ok {
+      background: #d1fae5;
+      color: #047857;
+      border-color: #a7f3d0;
+    }
+
+    .chip.bad {
+      background: #fee2e2;
+      color: #dc2626;
+      border-color: #fecaca;
+    }
+
+    .chip.go {
+      background: #e0f2fe;
+      color: #0369a1;
+      border-color: #bae6fd;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .big {
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .mut {
+      color: var(--mut);
+      font-size: 0.85rem;
+      margin: 6px 0 0;
+    }
+
+    .track-link {
+      color: var(--em-700);
+      font-weight: 700;
+      text-decoration: underline;
+      text-decoration-color: rgba(5, 150, 105, 0.45);
+      text-underline-offset: 3px;
+    }
+
+    /* Statistika kartachalari */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .stats div {
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      padding: 12px 8px;
+      box-shadow: var(--glass-shadow), inset 0 1px 0 #ffffff;
+      text-align: center;
+    }
+
+    .stats b {
+      display: block;
+      font-size: 1.42rem;
+      font-weight: 800;
+      color: var(--em-700);
+    }
+
+    .stats span {
+      font-size: 0.72rem;
+      color: var(--mut);
+      font-weight: 600;
+    }
+
+    /* Kuryer sahifasidagi ixcham banner */
+    .courier-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(255, 255, 255, 0.86));
+      border: 1px solid rgba(16, 185, 129, 0.28);
+    }
+
+    .courier-banner .cb-count {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: var(--em-500);
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    /* Xaridor kuzatuv Hero kartasi (to'q zumrad shishasimon) */
+    .hero {
+      background: linear-gradient(145deg, rgba(6, 78, 59, 0.92), rgba(4, 120, 87, 0.88));
+      border: 1px solid rgba(167, 243, 208, 0.45);
+      color: #ffffff;
+      box-shadow: 0 14px 32px rgba(4, 120, 87, 0.24);
+    }
+
+    .hero .mut { color: #d1fae5; }
+    .hero .big { font-size: 1.32rem; color: #ffffff; margin-top: 2px; }
+
+    .bar {
+      display: flex;
+      gap: 6px;
+      margin: 12px 0 6px;
+    }
+
+    .bar i {
+      flex: 1;
+      height: 6px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .bar i.d {
+      background: #34d399;
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.65);
+    }
+
+    .map {
+      border-radius: 16px;
+      overflow: hidden;
+      margin-top: 12px;
+      display: block;
+      width: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: #ecfdf5;
+    }
+
+    .route-dash {
+      stroke-dasharray: 7 6;
+      animation: dashMove 1.4s linear infinite;
+    }
+
+    @keyframes dashMove {
+      to { stroke-dashoffset: -26; }
+    }
+
+    .map-pulse {
+      transform-origin: 310px 30px;
+      animation: pinPulse 2s ease-out infinite;
+    }
+
+    @keyframes pinPulse {
+      0% { transform: scale(0.8); opacity: 0.85; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+
+    .map-scooter {
+      animation: scooterGlide 3.4s ease-in-out infinite alternate;
+    }
+
+    @keyframes scooterGlide {
+      0%   { transform: translate(-18px, 6px); }
+      100% { transform: translate(18px, -6px); }
+    }
+
+    /* Holatlar tarixi (Timeline) */
+    .tl {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .tl li {
+      position: relative;
+      padding: 0 0 15px 26px;
+      border-left: 2px solid #d1fae5;
+      margin-left: 7px;
+      font-size: 0.91rem;
+      color: var(--ink);
+    }
+
+    .tl li:last-child { border-color: transparent; padding-bottom: 0; }
+
+    .tl li::before {
+      content: "";
+      position: absolute;
+      left: -8px;
+      top: 3px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #a7f3d0;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 2px #a7f3d0;
+    }
+
+    .tl li:first-child::before {
+      background: var(--em-500);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+    }
+
+    .chg {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 13px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      font-size: 0.83rem;
+    }
+
+    /* ==========================================================================
+       7. TOAST NOTIFICATION (TELEFON ICHIDA YUQORIDA)
+       ========================================================================== */
+    #msg {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translate(-50%, -180%);
+      width: calc(100% - 28px);
+      padding: 12px 15px;
+      border-radius: 16px;
+      font-weight: 700;
+      font-size: 0.86rem;
+      color: #ffffff;
+      z-index: 30;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s;
+      opacity: 0;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 12px 28px rgba(4, 120, 87, 0.25);
+      pointer-events: none;
+    }
+
+    @media (min-width: 520px) {
+      #msg { top: 52px; }
+    }
+
+    #msg.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
+    }
+
+    #msg.ok  { background: rgba(5, 150, 105, 0.94); }
+    #msg.bad { background: rgba(220, 38, 38, 0.94); }
+
+    /* ==========================================================================
+       8. PINNED GLASS BOTTOM NAVIGATION BAR
+       ========================================================================== */
+    nav {
+      flex-shrink: 0;
+      margin: 6px 14px 16px;
+      padding: 7px;
+      border-radius: 24px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(22px) saturate(170%);
+      -webkit-backdrop-filter: blur(22px) saturate(170%);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 10px 28px rgba(5, 150, 105, 0.14), inset 0 1px 0 #ffffff;
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 4px;
+    }
+
+    @media (max-width: 519px) {
+      nav {
+        margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+      }
+    }
+
+    nav a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 0.71rem;
+      font-weight: 600;
+      color: var(--mut);
+      text-decoration: none;
+      padding: 8px 4px;
+      border-radius: 17px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, transform 0.15s;
+    }
+
+    nav a:active { transform: scale(0.95); }
+
+    nav a svg {
+      width: 21px;
+      height: 21px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    nav a.on {
+      color: #ffffff;
+      background: linear-gradient(135deg, var(--em-500), var(--em-600));
+      box-shadow: 0 5px 14px rgba(16, 185, 129, 0.34);
+    }
+
+    nav a[data-page="logout"]:hover {
+      color: #dc2626;
+      background: #fef2f2;
+    }
+
+    :focus-visible {
+      outline: 2.5px solid var(--em-500);
+      outline-offset: 2px;
+    }
+
+    /* ==========================================================================
+       9. WELCOME SCREEN & JONLI KURYER ANIMATSIYASI
+       ========================================================================== */
+    .wel header,
+    .wel nav {
+      display: none;
+    }
+
+    .wel main {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 16px 28px;
+    }
+
+    .welcome {
+      text-align: center;
+      width: 100%;
+    }
+
+    .welcome-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      color: var(--em-700);
+      font-size: 0.75rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.10);
+    }
+
+    .welcome-scene {
+      width: 100%;
+      border-radius: 28px;
+      padding: 10px;
+      margin-bottom: 18px;
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1.5px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 18px 40px rgba(5, 150, 105, 0.14), inset 0 1px 0 #ffffff;
+      overflow: hidden;
+    }
+
+    .welcome-scene svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 20px;
+    }
+
+    /* Jonli kuryer SVG animatsiyalari */
+    .anim-skyline { animation: scrollLeft 16s linear infinite; }
+    .anim-trees   { animation: scrollLeft 8.5s linear infinite; }
+    .anim-clouds  { animation: scrollLeft 24s linear infinite; }
+    .anim-road    { animation: roadDash 0.65s linear infinite; }
+    .anim-scooter { animation: scooterBounce 0.65s ease-in-out infinite alternate; }
+    .anim-wheel-f { transform-box: fill-box; transform-origin: center; animation: wheelSpin 0.55s linear infinite; }
+    .anim-wheel-b { transform-box: fill-box; transform-origin: center; animation: wheelSpin 0.55s linear infinite; }
+    .anim-wind    { animation: windStreak 0.9s ease-out infinite; }
+    .anim-float-1 { animation: floatBob 2.6s ease-in-out infinite alternate; }
+    .anim-float-2 { animation: floatBob 3.1s ease-in-out infinite alternate-reverse; }
+
+    @keyframes scrollLeft {
+      0%   { transform: translateX(0); }
+      100% { transform: translateX(-340px); }
+    }
+    @keyframes roadDash {
+      0%   { stroke-dashoffset: 0; }
+      100% { stroke-dashoffset: 32; }
+    }
+    @keyframes scooterBounce {
+      0%   { transform: translateY(0px); }
+      100% { transform: translateY(-3px); }
+    }
+    @keyframes wheelSpin {
+      0%   { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes windStreak {
+      0%   { transform: translateX(14px); opacity: 0; }
+      40%  { opacity: 0.9; }
+      100% { transform: translateX(-28px); opacity: 0; }
+    }
+    @keyframes floatBob {
+      0%   { transform: translateY(0px); }
+      100% { transform: translateY(-7px); }
+    }
+
+    .welcome h1 {
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .welcome p {
+      margin: 8px 0 22px;
+      font-size: 0.94rem;
+      color: var(--mut);
+    }
+
+    .welcome .wel-link {
+      display: block;
+      margin-top: 10px;
+      padding: 13px 16px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.80);
+      border: 1.5px solid rgba(16, 185, 129, 0.25);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--em-700);
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .welcome .wel-link:hover {
+      background: #ffffff;
+    }
+  </style>
+</head>
+<body data-page="welcome">
+  <!-- Noutbuk ekranining yorqin yashil-oq jonli foni -->
+  <div class="desktop-ambient" aria-hidden="true"></div>
+
+  <!-- Markazlashtirilgan smartfon ramkasi -->
+  <div class="phone-frame">
+    <span class="side-btn vol-up" aria-hidden="true"></span>
+    <span class="side-btn vol-dn" aria-hidden="true"></span>
+    <span class="side-btn power" aria-hidden="true"></span>
+
+    <div class="phone-screen" id="phone-screen">
+      <!-- Har bir sahifa uchun yashil-oq jonli animatsiyali fon -->
+      <div class="bg-layer" aria-hidden="true">
+        <div class="mesh-blob b1"></div>
+        <div class="mesh-blob b2"></div>
+        <div class="mesh-blob b3"></div>
+        <canvas id="bg-canvas"></canvas>
+      </div>
+
+      <!-- Smartfon yuqori holat paneli -->
+      <div class="status-bar" aria-hidden="true">
+        <span id="clock">12:00</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1"/><rect x="9" y="3" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+          <svg viewBox="0 0 16 12"><path d="M8 9.6a1.4 1.4 0 100 2.8 1.4 1.4 0 000-2.8zm-3.6-2.1a5.2 5.2 0 017.2 0l1.2-1.2a6.9 6.9 0 00-9.6 0l1.2 1.2zm-2.6-2.6a8.9 8.9 0 0112.4 0l1.2-1.2a10.6 10.6 0 00-14.8 0l1.2 1.2z"/></svg>
+          <svg viewBox="0 0 25 12"><rect x="0.7" y="0.7" width="20.6" height="10.6" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2.8" y="2.8" width="16.4" height="6.4" rx="1.4"/><path d="M22.8 4v4a1.5 1.5 0 000-4z"/></svg>
+        </div>
+      </div>
+
+      <!-- Asosiy ilova -->
+      <div id="app">
+        <header>
+          <div>
+            <small id="sub"></small>
+            <h1>Kuryer kabineti</h1>
+          </div>
+          <div class="av" id="av">🛵</div>
+        </header>
+
+        <main id="view"></main>
+        <div id="msg" role="status" aria-live="polite"></div>
+        <nav id="nav" aria-label="Bo‘limlar"></nav>
+      </div>
+
+      <div class="home-indicator" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { reschedule } from './src/rules.js';
+    import { login } from './src/auth.js';
+    /* ==========================================================================
+       1. JONLI SOAT (SMARTFON STATUS BAR)
+       ========================================================================== */
+    function updateClock() {
+      const el = document.getElementById('clock');
+      if (!el) return;
+      const now = new Date();
+      el.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    /* ==========================================================================
+       2. HAR BIR SAHIFA UCHUN ALOHIDA YASHIL-OQ JONLI CANVAS FONI
+       ========================================================================== */
+    const canvas = document.getElementById('bg-canvas');
+    const ctx = canvas.getContext('2d');
+    const screenEl = document.getElementById('phone-screen');
+    let cw = 390, ch = 820, activeScene = 'welcome';
+
+    const particles = Array.from({ length: 24 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 2 + Math.random() * 3.5,
+      vx: (Math.random() - 0.5) * 0.0006,
+      vy: (Math.random() - 0.5) * 0.0008,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.4 + Math.random() * 0.85,
+      i
+    }));
+
+    function resizeCanvas() {
+      if (!screenEl) return;
+      const rect = screenEl.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cw = rect.width || 390;
+      ch = rect.height || 820;
+      canvas.width = Math.floor(cw * dpr);
+      canvas.height = Math.floor(ch * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function drawHex(cx, cy, r, rot) {
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = rot + (k * Math.PI) / 3;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    function drawBackground(timeMs) {
+      const t = timeMs * 0.001;
+      ctx.clearRect(0, 0, cw, ch);
+
+      if (activeScene === 'welcome') {
+        // Yashil-oq aurora to'lqinlari va mayin uchqunlar
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          for (let x = 0; x <= cw; x += 18) {
+            const y = ch * (0.24 + k * 0.25) + Math.sin(x * 0.013 + t * (0.85 + k * 0.2) + k) * 28;
+            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = k === 1 ? 'rgba(16, 185, 129, 0.18)' : 'rgba(5, 150, 105, 0.11)';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+        particles.slice(0, 16).forEach(p => {
+          const px = ((p.x + t * 0.015 * p.speed) % 1) * cw;
+          const py = ((p.y + Math.sin(t * 0.7 + p.phase) * 0.04 + 1) % 1) * ch;
+          const a = 0.22 + 0.22 * Math.sin(t * 1.5 + p.phase);
+          ctx.beginPath();
+          ctx.arc(px, py, p.r * 1.3, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(16, 185, 129, ${a.toFixed(2)})`;
+          ctx.fill();
+        });
+      } else if (activeScene === 'login') {
+        // Suzuvchi shaffof yashil oltiburchaklar
+        particles.slice(0, 12).forEach(p => {
+          const px = ((p.x + Math.cos(t * 0.25 + p.phase) * 0.03 + 1) % 1) * cw;
+          const py = ((p.y - t * 0.018 * p.speed) % 1 + 1) % 1 * ch;
+          drawHex(px, py, 14 + p.r * 4, t * 0.2 + p.phase);
+          ctx.strokeStyle = 'rgba(16, 185, 129, 0.16)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        });
+      } else if (activeScene === 'seller') {
+        // Yuqoriga ko'tariluvchi yumshoq yashil zarrachalar va to'r
+        const step = 46;
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.06)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < cw; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke(); }
+        particles.forEach(p => {
+          const px = ((p.x + Math.sin(t * 0.5 + p.phase) * 0.03 + 1) % 1) * cw;
+          const py = ((p.y - t * 0.025 * p.speed) % 1 + 1) % 1 * ch;
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+          ctx.fillRect(px, py, p.r * 2.2, p.r * 2.2);
+        });
+      } else if (activeScene === 'disp') {
+        // Dispetcher radar to'lqinlari va tarmoq tugunlari
+        const cx = cw * 0.5, cy = ch * 0.32;
+        for (let i = 0; i < 3; i++) {
+          const rad = (t * 45 + i * 75) % 225;
+          const alpha = Math.max(0, 0.22 * (1 - rad / 225));
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(5, 150, 105, ${alpha.toFixed(2)})`;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        const pts = particles.slice(0, 13).map(p => ({
+          x: ((p.x + t * p.vx * 16 + 10) % 1) * cw,
+          y: ((p.y + t * p.vy * 16 + 10) % 1) * ch
+        }));
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.13)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < pts.length; i++) {
+          for (let j = i + 1; j < pts.length; j++) {
+            const dx = pts[i].x - pts[j].x, dy = pts[i].y - pts[j].y;
+            if (dx * dx + dy * dy < 11000) {
+              ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[j].x, pts[j].y); ctx.stroke();
+            }
+          }
+          ctx.beginPath();
+          ctx.arc(pts[i].x, pts[i].y, 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(5, 150, 105, 0.35)';
+          ctx.fill();
+        }
+      } else if (activeScene === 'courier') {
+        // Kuryer tezlik chiziqlari
+        for (let i = 0; i < 14; i++) {
+          const y = ((i * 60 + t * 20) % (ch + 40)) - 20;
+          const len = 48 + (i % 4) * 26;
+          const x = ((t * (120 + (i % 5) * 32) + i * 95) % (cw + len * 2)) - len;
+          const grad = ctx.createLinearGradient(x, y, x + len, y);
+          grad.addColorStop(0, 'rgba(16, 185, 129, 0)');
+          grad.addColorStop(0.5, 'rgba(16, 185, 129, 0.24)');
+          grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + len, y - 14);
+          ctx.stroke();
+        }
+      } else if (activeScene === 'track') {
+        // Xaridor GPS sonar halqalari
+        const cx = cw * 0.52, cy = ch * 0.42;
+        for (let i = 0; i < 4; i++) {
+          const rad = (t * 34 + i * 60) % 240;
+          const alpha = Math.max(0, 0.22 * (1 - rad / 240));
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(13, 148, 136, ${alpha.toFixed(2)})`;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      }
+
+      requestAnimationFrame(drawBackground);
+    }
+    requestAnimationFrame(drawBackground);
+
+    /* ==========================================================================
+       3. ASOSIY BIZNES LOGIKA (src/rules.js va src/auth.js dan olinadi)
+       ========================================================================== */
+    const $ = s => document.querySelector(s);
+    const tabs = {
+      login: ['Kirish', '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>'],
+      seller: ['Sotuvchi', '<path d="M3 9l1-5h16l1 5M4 9v11h16V9M9 20v-6h6v6"/>'],
+      disp: ['Dispetcher', '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'],
+      courier: ['Kuryer', '<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>'],
+      track: ['Xaridor', '<path d="M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>']
+    };
+    const ROLE = { sotuvchi: 'seller', dispetcher: 'disp', jasur: 'courier', dilnoza: 'courier' };
+    const cap = t => t[0].toUpperCase() + t.slice(1);
+    const local = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+    const iso = m => local(new Date(Date.now() + m * 6e4));
+    const fmt = t => t.replace('T', ' ');
+    const esc = t => String(t).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+
+    const seed = () => [
+      {
+        no: 'A-1021',
+        name: 'Sardor Aliyev',
+        phone: '+998 90 111 22 33',
+        addr: 'Mirzo Ulug‘bek 18',
+        time: iso(60),
+        st: 'Olib ketildi',
+        c: 'Jasur',
+        h: [
+          [iso(-20), 'Kuryer jo‘natmani olib ketdi'],
+          [iso(-45), 'Kuryer biriktirildi: Jasur'],
+          [iso(-90), 'Buyurtma yaratildi']
+        ]
+      },
+      {
+        no: 'A-1019',
+        name: 'Malika Karimova',
+        phone: '+998 93 555 66 77',
+        addr: 'Yunusobod 4-mavze, 7-uy',
+        time: iso(-120),
+        st: 'Topshirildi',
+        c: 'Dilnoza',
+        h: [
+          [iso(-130), 'Jo‘natma topshirildi'],
+          [iso(-200), 'Kuryer jo‘natmani olib ketdi'],
+          [iso(-260), 'Kuryer biriktirildi: Dilnoza'],
+          [iso(-300), 'Buyurtma yaratildi']
+        ]
+      }
+    ];
+
+    let O = null, U = null, T;
+    try { O = JSON.parse(localStorage.getItem('p18o')); } catch (e) {}
+    try { U = sessionStorage.getItem('p18u'); } catch (e) {}
+    if (!Array.isArray(O)) O = seed();
+
+    const save = () => { try { localStorage.setItem('p18o', JSON.stringify(O)); } catch (e) {} };
+    const log = (o, t) => o.h.unshift([local(new Date()), t]);
+    const say = (t, c) => {
+      const m = $('#msg');
+      clearTimeout(T);
+      m.textContent = t;
+      m.className = t ? c + ' show' : '';
+      T = setTimeout(() => { m.className = ''; }, 4500);
+    };
+
+    /* ==========================================================================
+       4. BARQAROR NAVIGATSIYA VA "CHIQISH" (LOGOUT) BOSHQARUVI
+       ========================================================================== */
+    const allowed = () => U ? [ROLE[U], 'track'] : ['login', 'track'];
+    let currentPage = U ? ROLE[U] : 'welcome';
+    let currentTrackNo = '';
+
+    function syncFromHash() {
+      const h = (location.hash || '').slice(1);
+      if (!h) {
+        currentPage = U ? ROLE[U] : 'welcome';
+        return;
+      }
+      if (h === 'logout') {
+        performLogout();
+        return;
+      }
+      if (h.startsWith('track-')) {
+        currentPage = 'track';
+        currentTrackNo = h.slice(6);
+        return;
+      }
+      if (h === 'track') {
+        currentPage = 'track';
+        return;
+      }
+      if (h === 'welcome' && !U) {
+        currentPage = 'welcome';
+        return;
+      }
+      currentPage = allowed().includes(h) ? h : allowed()[0];
+    }
+
+    function navigateTo(target, trackNo = '') {
+      if (target === 'logout') {
+        performLogout();
+        return;
+      }
+      if (target === 'track') {
+        currentPage = 'track';
+        if (trackNo) currentTrackNo = trackNo;
+      } else if (target === 'welcome' && !U) {
+        currentPage = 'welcome';
+      } else {
+        currentPage = allowed().includes(target) ? target : allowed()[0];
+      }
+      const nextHash = currentPage === 'track' && currentTrackNo ? `#track-${currentTrackNo}` : `#${currentPage}`;
+      try {
+        if (history && history.replaceState) {
+          history.replaceState(null, '', nextHash);
+        } else {
+          location.hash = nextHash;
+        }
+      } catch (e) {
+        try { location.hash = nextHash; } catch (_) {}
+      }
+      render();
+    }
+
+    function performLogout() {
+      U = null;
+      currentTrackNo = '';
+      try { sessionStorage.removeItem('p18u'); } catch (e) {}
+      currentPage = 'login';
+      try {
+        if (history && history.replaceState) {
+          history.replaceState(null, '', '#login');
+        } else {
+          location.hash = '#login';
+        }
+      } catch (e) {
+        try { location.hash = '#login'; } catch (_) {}
+      }
+      render();
+      const view = $('#view');
+      if (view) view.scrollTop = 0;
+      say('Tizimdan muvaffaqiyatli chiqdingiz.', 'ok');
+    }
+
+    /* ==========================================================================
+       5. JONLI KURYER ILUSTRATSIYALARI (WELCOME & COURIER & MAP)
+       ========================================================================== */
+    const WELCOME_ILLUSTRATION = `
+      <svg viewBox="0 0 340 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Yetkazib berish kuryeri jonli rasmi">
+        <defs>
+          <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ecfdf5"/>
+            <stop offset="100%" stop-color="#ffffff"/>
+          </linearGradient>
+          <linearGradient id="scooterGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#10b981"/>
+            <stop offset="100%" stop-color="#059669"/>
+          </linearGradient>
+          <linearGradient id="boxGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#34d399"/>
+            <stop offset="100%" stop-color="#059669"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Osmon -->
+        <rect width="340" height="190" fill="url(#skyGrad)"/>
+
+        <!-- Suzuvchi bulutlar -->
+        <g class="anim-clouds" opacity="0.9">
+          <g fill="#ffffff">
+            <ellipse cx="55" cy="36" rx="24" ry="10"/><ellipse cx="70" cy="32" rx="18" ry="9"/>
+            <ellipse cx="220" cy="28" rx="28" ry="11"/><ellipse cx="238" cy="24" rx="18" ry="9"/>
+            <ellipse cx="395" cy="36" rx="24" ry="10"/><ellipse cx="410" cy="32" rx="18" ry="9"/>
+            <ellipse cx="560" cy="28" rx="28" ry="11"/><ellipse cx="578" cy="24" rx="18" ry="9"/>
+          </g>
+        </g>
+
+        <!-- Shahar binolari (parallax) -->
+        <g class="anim-skyline" fill="#d1fae5">
+          <rect x="12" y="88" width="28" height="62" rx="4"/>
+          <rect x="48" y="66" width="34" height="84" rx="4"/>
+          <rect x="92" y="96" width="26" height="54" rx="4"/>
+          <rect x="130" y="74" width="38" height="76" rx="4"/>
+          <rect x="180" y="90" width="30" height="60" rx="4"/>
+          <rect x="222" y="62" width="36" height="88" rx="4"/>
+          <rect x="272" y="84" width="32" height="66" rx="4"/>
+          <rect x="312" y="96" width="24" height="54" rx="4"/>
+          <!-- Repeat for seamless loop -->
+          <rect x="352" y="88" width="28" height="62" rx="4"/>
+          <rect x="388" y="66" width="34" height="84" rx="4"/>
+          <rect x="432" y="96" width="26" height="54" rx="4"/>
+          <rect x="470" y="74" width="38" height="76" rx="4"/>
+          <rect x="520" y="90" width="30" height="60" rx="4"/>
+          <rect x="562" y="62" width="36" height="88" rx="4"/>
+          <rect x="612" y="84" width="32" height="66" rx="4"/>
+          <rect x="652" y="96" width="24" height="54" rx="4"/>
+        </g>
+
+        <!-- Yashil daraxtlar (tezroq parallax) -->
+        <g class="anim-trees">
+          <g>
+            <rect x="36" y="132" width="5" height="18" fill="#059669" opacity="0.45"/>
+            <circle cx="38.5" cy="124" r="13" fill="#a7f3d0"/>
+            <rect x="155" y="134" width="5" height="16" fill="#059669" opacity="0.45"/>
+            <circle cx="157.5" cy="127" r="11" fill="#6ee7b7"/>
+            <rect x="285" y="130" width="5" height="20" fill="#059669" opacity="0.45"/>
+            <circle cx="287.5" cy="122" r="14" fill="#a7f3d0"/>
+          </g>
+          <g transform="translate(340,0)">
+            <rect x="36" y="132" width="5" height="18" fill="#059669" opacity="0.45"/>
+            <circle cx="38.5" cy="124" r="13" fill="#a7f3d0"/>
+            <rect x="155" y="134" width="5" height="16" fill="#059669" opacity="0.45"/>
+            <circle cx="157.5" cy="127" r="11" fill="#6ee7b7"/>
+            <rect x="285" y="130" width="5" height="20" fill="#059669" opacity="0.45"/>
+            <circle cx="287.5" cy="122" r="14" fill="#a7f3d0"/>
+          </g>
+        </g>
+
+        <!-- Yo'l -->
+        <rect x="0" y="148" width="340" height="42" fill="#e2f5ec"/>
+        <line x1="0" y1="148" x2="340" y2="148" stroke="#a7f3d0" stroke-width="2"/>
+        <line class="anim-road" x1="0" y1="169" x2="340" y2="169" stroke="#10b981" stroke-width="3" stroke-dasharray="16 16" stroke-linecap="round" opacity="0.45"/>
+
+        <!-- Suzuvchi GPS va tasdiq belgilari -->
+        <g class="anim-float-1" transform="translate(262, 42)">
+          <rect x="0" y="0" width="46" height="24" rx="12" fill="#ffffff" stroke="#a7f3d0" stroke-width="1.5"/>
+          <circle cx="13" cy="12" r="6" fill="#10b981"/>
+          <path d="M10.5 12l1.7 1.7 3.3-3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="23" y="9" width="15" height="3" rx="1.5" fill="#059669" opacity="0.6"/>
+          <rect x="23" y="14" width="10" height="2.5" rx="1.2" fill="#a7f3d0"/>
+        </g>
+
+        <g class="anim-float-2" transform="translate(36, 52)">
+          <circle cx="14" cy="14" r="14" fill="#ffffff" stroke="#a7f3d0" stroke-width="1.5"/>
+          <path d="M14 7a5 5 0 00-5 5c0 3.8 5 8.5 5 8.5s5-4.7 5-8.5a5 5 0 00-5-5zm0 6.8a1.8 1.8 0 110-3.6 1.8 1.8 0 010 3.6z" fill="#10b981"/>
+        </g>
+
+        <!-- Tezlik chiziqlari -->
+        <g class="anim-wind" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" opacity="0.6">
+          <line x1="68" y1="108" x2="92" y2="108"/>
+          <line x1="56" y1="120" x2="86" y2="120"/>
+          <line x1="74" y1="132" x2="96" y2="132"/>
+        </g>
+
+        <!-- Kuryer va skuter (jonli harakatda) -->
+        <g class="anim-scooter" transform="translate(108, 70)">
+          <!-- Soya -->
+          <ellipse cx="62" cy="84" rx="54" ry="6" fill="#047857" opacity="0.16"/>
+
+          <!-- Orqa g'ildirak -->
+          <g class="anim-wheel-b" transform="translate(26, 70)">
+            <circle cx="0" cy="0" r="14" fill="#0f291e"/>
+            <circle cx="0" cy="0" r="8" fill="#ecfdf5"/>
+            <line x1="-8" y1="0" x2="8" y2="0" stroke="#10b981" stroke-width="2"/>
+            <line x1="0" y1="-8" x2="0" y2="8" stroke="#10b981" stroke-width="2"/>
+          </g>
+
+          <!-- Old g'ildirak -->
+          <g class="anim-wheel-f" transform="translate(102, 70)">
+            <circle cx="0" cy="0" r="14" fill="#0f291e"/>
+            <circle cx="0" cy="0" r="8" fill="#ecfdf5"/>
+            <line x1="-8" y1="0" x2="8" y2="0" stroke="#10b981" stroke-width="2"/>
+            <line x1="0" y1="-8" x2="0" y2="8" stroke="#10b981" stroke-width="2"/>
+          </g>
+
+          <!-- Yetkazish qutisi (yashil) -->
+          <rect x="2" y="24" width="36" height="30" rx="7" fill="url(#boxGrad)" stroke="#ffffff" stroke-width="2"/>
+          <path d="M13 39l4.5 4.5 9.5-9.5" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <!-- Skuter korpusi -->
+          <path d="M16 58 Q28 48 54 52 L76 52 L88 26 L98 26 L104 64 L82 68 L22 68 Z" fill="url(#scooterGrad)"/>
+          <path d="M40 49 L68 49" stroke="#0f291e" stroke-width="6" stroke-linecap="round"/>
+          <!-- Old chiroq -->
+          <ellipse cx="101" cy="36" rx="4" ry="5" fill="#fef08a"/>
+
+          <!-- Kuryer tanasi va kiyimi -->
+          <path d="M54 46 Q56 26 70 26 L76 46 Z" fill="#047857"/>
+          <path d="M68 30 L88 34" stroke="#10b981" stroke-width="6" stroke-linecap="round"/>
+          <!-- Bosh va yashil shlem -->
+          <circle cx="67" cy="17" r="10" fill="#fde68a"/>
+          <path d="M56 17 A11 11 0 0 1 78 15 L77 18 L57 18 Z" fill="#10b981"/>
+          <rect x="69" y="14" width="9" height="4" rx="2" fill="#0f291e"/>
+        </g>
+      </svg>`;
+
+    const MAP = `<svg class="map" viewBox="0 0 340 106">
+      <defs>
+        <linearGradient id="routeGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#34d399"/>
+          <stop offset="100%" stop-color="#059669"/>
+        </linearGradient>
+      </defs>
+      <rect width="340" height="106" fill="#ecfdf5"/>
+      <path d="M0 30 H340 M0 74 H340 M85 0 V106 M225 0 V106" stroke="#d1fae5" stroke-width="1.5"/>
+      <path d="M0 76 Q90 22 170 60 T340 28" fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round"/>
+      <path class="route-dash" d="M22 80 Q92 26 170 60 T310 30" fill="none" stroke="url(#routeGrad)" stroke-width="3.4" stroke-linecap="round"/>
+      <circle cx="22" cy="80" r="6.5" fill="#0f291e" stroke="#ffffff" stroke-width="2.5"/>
+      <circle class="map-pulse" cx="310" cy="30" r="9" fill="#10b981"/>
+      <circle cx="310" cy="30" r="7" fill="#059669" stroke="#ffffff" stroke-width="2.5"/>
+      <g class="map-scooter">
+        <text x="170" y="54" font-size="22" text-anchor="middle">🛵</text>
+      </g>
+    </svg>`;
+
+    /* ==========================================================================
+       6. UI RENDERING
+       ========================================================================== */
+    const form = (act, no, body, btn, cls = '') =>
+      `<form data-act="${act}" data-no="${no}" novalidate>${body}<button class="${cls}">${btn}</button></form>`;
+    const CH = { 'Topshirildi': 'ok', 'Bajarilmadi': 'bad', 'Olib ketildi': 'go' };
+    const chip = o => `<span class="chip ${CH[o.st] || ''}">${o.st}</span>`;
+    const N = { 'Yangi': 1, 'Biriktirildi': 2, 'Qayta rejalashtirildi': 2, 'Olib ketildi': 3, 'Bajarilmadi': 3, 'Topshirildi': 4 };
+    const head = o =>
+      `<div class="row"><span class="big">№ ${esc(o.no)}</span>${chip(o)}</div>` +
+      `<p class="mut">👤 ${esc(o.name)} · ${esc(o.phone)}<br>📍 ${esc(o.addr)}<br>🕒 ${fmt(o.time)}${o.c ? ' · 🛵 ' + esc(o.c) : ''}</p>` +
+      `${o.old ? `<div class="chg">Ko‘chirildi: <b>${fmt(o.old)}</b> → <b>${fmt(o.time)}</b></div>` : ''}`;
+    const card = (o, extra = '') => `<div class="card">${head(o)}${extra}</div>`;
+
+    function render() {
+      const p = currentPage;
+      activeScene = p;
+      document.body.dataset.page = p;
+      $('#app').classList.toggle('wel', p === 'welcome');
+
+      const mine = U && ROLE[U] === 'courier' ? O.filter(o => o.c === cap(U)) : [];
+      $('#sub').textContent = U ? 'Salom, ' + cap(U) : 'Kichik do‘konlar uchun';
+      $('#av').textContent = U ? cap(U)[0] : '🛵';
+
+      $('#nav').innerHTML =
+        allowed().map(k => {
+          const [n, i] = tabs[k];
+          return `<a href="#${k}" data-page="${k}" class="${k === p ? 'on' : ''}"><svg viewBox="0 0 24 24">${i}</svg>${n}</a>`;
+        }).join('') +
+        (U ? '<a href="#logout" data-page="logout"><svg viewBox="0 0 24 24"><path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/></svg>Chiqish</a>' : '');
+
+      let h = '';
+      if (p === 'welcome') {
+        h = `<div class="welcome">
+          <div class="welcome-badge">⚡ Tezkor kuryer tizimi</div>
+          <div class="welcome-scene">${WELCOME_ILLUSTRATION}</div>
+          <h1>Kuryer kabineti</h1>
+          <p>Kichik onlayn do‘konlar uchun tezkor yetkazib berish tizimi</p>
+          <button id="start" type="button">Boshlash</button>
+          <a class="wel-link" href="#track" data-go="track">Buyurtmani kuzatish</a>
+        </div>`;
+      }
+
+      if (p === 'login') {
+        h = `<div class="card">
+          <h2>Tizimga kirish</h2>
+          ${form('login', '', '<label>Login<input name="login" autocomplete="username" placeholder="Masalan: sotuvchi"></label><label>Parol<input name="parol" type="password" autocomplete="current-password" placeholder="••••"></label>', 'Kirish')}
+          <p class="mut">Demo loginlar: sotuvchi, dispetcher, jasur, dilnoza · parol: 1234. Xaridor kirishsiz kuzatadi.</p>
+          <div class="demo-pills" aria-label="Tezkor demo kirish">
+            <button type="button" class="demo-pill" data-fill="sotuvchi">Sotuvchi</button>
+            <button type="button" class="demo-pill" data-fill="dispetcher">Dispetcher</button>
+            <button type="button" class="demo-pill" data-fill="jasur">Jasur</button>
+            <button type="button" class="demo-pill" data-fill="dilnoza">Dilnoza</button>
+          </div>
+        </div>`;
+      }
+
+      if (p === 'seller') {
+        const c = k => O.filter(o => o.st === k).length;
+        h = `<div class="stats">
+          <div><b>${O.length}</b><span>Buyurtma</span></div>
+          <div><b>${c('Olib ketildi')}</b><span>Yo‘lda</span></div>
+          <div><b>${c('Topshirildi')}</b><span>Topshirildi</span></div>
+        </div>
+        <div class="card">
+          <h2>Yangi buyurtma</h2>
+          ${form('new', '', '<label>Buyurtma raqami<input name="no" value="A-' + (1022 + O.length - 2) + '"></label><label>Xaridor<input name="name" value="Aziza Rahimova"></label><label>Telefon<input name="phone" value="+998 90 123 45 67"></label><label>Manzil<input name="addr" value="Chilonzor 5, 12-uy"></label><label>Yetkazish vaqti<input type="datetime-local" name="time" value="' + iso(180) + '"></label>', 'Buyurtmani saqlash')}
+        </div>
+        <h3>Buyurtmalar</h3>
+        ${O.map(o => card(o, `<p class="mut">Kuzatuv: <a class="track-link" href="#track-${esc(o.no)}" data-track="${esc(o.no)}">#track-${esc(o.no)}</a></p>`)).join('')}`;
+      }
+
+      if (p === 'disp') {
+        const bad = O.filter(o => o.st === 'Bajarilmadi');
+        const rest = O.filter(o => o.st !== 'Bajarilmadi');
+        h = (bad.length ? '<h3>Bajarilmagan yetkazishlar</h3>' : '') +
+          bad.map(o => card(o, `<p class="mut">Sabab: ${esc(o.why)}</p>` + form('again', o.no, '<label>Yangi yetkazish vaqti<input type="datetime-local" name="time"></label>', 'Yangi vaqtni belgilash'))).join('') +
+          '<h3>Barcha buyurtmalar</h3>' +
+          rest.map(o => card(o, o.st === 'Yangi' ? form('assign', o.no, '<label>Kuryer<select name="c"><option>Jasur</option><option>Dilnoza</option></select></label>', 'Kuryerga biriktirish') : '')).join('');
+      }
+
+      if (p === 'courier') {
+        const activeCount = mine.filter(o => o.st !== 'Topshirildi' && o.st !== 'Bajarilmadi').length;
+        h = `<div class="card courier-banner">
+          <div>
+            <h2 style="margin:0">Kuryer: ${esc(cap(U))}</h2>
+            <p class="mut" style="margin-top:3px">Bugungi yetkazib berishlar</p>
+            <span class="cb-count">${activeCount} ta faol buyurtma</span>
+          </div>
+          <div style="font-size:44px;line-height:1">🛵</div>
+        </div>
+        <h3>Mening buyurtmalarim</h3>` +
+        (mine.length
+          ? mine.map(o => card(o,
+              (o.st === 'Biriktirildi' || o.st === 'Qayta rejalashtirildi')
+                ? form('pick', o.no, '', 'Olib ketdim')
+                : o.st === 'Olib ketildi'
+                  ? form('done', o.no, '', 'Topshirdim') + form('fail', o.no, '<label>Muvaffaqiyatsizlik sababi<select name="why"><option value="">Sababni tanlang</option><option>Qabul qiluvchi manzilda yo‘q</option><option>Manzil noto‘g‘ri</option><option>Telefonga javob bermadi</option></select></label>', 'Urinish bajarilmadi', 'alt')
+                  : ''
+            )).join('')
+          : '<div class="card"><p class="mut">Sizga buyurtma biriktirilmagan.</p></div>');
+      }
+
+      if (p === 'track') {
+        const no = currentTrackNo || O[0]?.no;
+        const o = O.find(x => x.no === no);
+        h = '<div class="card"><h2>Buyurtmani kuzatish</h2>' +
+          form('find', '', '<label>Buyurtma raqami<input name="no" value="' + esc(no || '') + '" placeholder="A-1021"></label>', 'Qidirish') +
+          '</div>';
+        if (o) {
+          h += `<div class="card hero">
+            <span class="mut">Jo‘natma holati</span>
+            <div class="big">${o.st}</div>
+            <div class="bar">${[1, 2, 3, 4].map(i => `<i class="${i <= N[o.st] ? 'd' : ''}"></i>`).join('')}</div>
+            <p class="mut">№ ${esc(o.no)} · ${fmt(o.time)}</p>
+            ${MAP}
+          </div>
+          ${o.old ? `<div class="card"><div class="chg" style="margin:0">Avvalgi urinish bajarilmadi. Yangi vaqt: <b>${fmt(o.time)}</b> (avval ${fmt(o.old)})</div></div>` : ''}
+          <div class="card">
+            <h2>Holatlar tarixi</h2>
+            <ul class="tl">${o.h.map(([t, x]) => `<li><b>${x}</b><br><span class="mut">${fmt(t)}</span></li>`).join('')}</ul>
+          </div>`;
+        } else {
+          h += '<div class="card"><p class="mut">Bunday buyurtma topilmadi.</p></div>';
+        }
+      }
+
+      const view = $('#view');
+      view.innerHTML = `<div class="page-enter">${h}${p === 'welcome' ? '' : '<button id="reset" type="button">Namoyishni qaytadan boshlash</button>'}</div>`;
+      view.scrollTop = 0;
+
+      const rb = $('#reset');
+      if (rb) {
+        rb.onclick = () => {
+          O = seed();
+          save();
+          currentTrackNo = '';
+          navigateTo(allowed()[0]);
+          say('Namoyish ma’lumotlari yangilandi.', 'ok');
+        };
+      }
+    }
+
+    /* ==========================================================================
+       7. EVENT LISTENERS (NAV, FORMS, CLICKS, HASHCHANGE)
+       ========================================================================== */
+    $('#nav').addEventListener('click', e => {
+      const link = e.target.closest('a[data-page]');
+      if (!link) return;
+      e.preventDefault();
+      navigateTo(link.dataset.page);
+    });
+
+    addEventListener('click', e => {
+      if (e.target.id === 'start') {
+        navigateTo('login');
+        return;
+      }
+      const goLink = e.target.closest('[data-go]');
+      if (goLink) {
+        e.preventDefault();
+        navigateTo(goLink.dataset.go);
+        return;
+      }
+      const trackLink = e.target.closest('[data-track]');
+      if (trackLink) {
+        e.preventDefault();
+        navigateTo('track', trackLink.dataset.track);
+        return;
+      }
+      const pill = e.target.closest('.demo-pill');
+      if (pill) {
+        const user = pill.dataset.fill;
+        const loginInput = document.querySelector('input[name="login"]');
+        const passInput = document.querySelector('input[name="parol"]');
+        if (loginInput && passInput) {
+          loginInput.value = user;
+          passInput.value = '1234';
+          loginInput.focus();
+        }
+      }
+    });
+
+    addEventListener('submit', e => {
+      e.preventDefault();
+      const f = e.target;
+      const a = f.dataset.act;
+      const d = Object.fromEntries(new FormData(f));
+      const o = O.find(x => x.no === f.dataset.no);
+
+      if (a === 'login') {
+        const r = login(d.login, d.parol);
+        if (!r.ok) return say('Rad etildi: ' + r.reason, 'bad');
+        U = r.user;
+        try { sessionStorage.setItem('p18u', U); } catch (x) {}
+        navigateTo(ROLE[U]);
+        setTimeout(() => say('Xush kelibsiz, ' + cap(U) + '. Kirish qabul qilindi.', 'ok'), 60);
+        return;
+      }
+
+      if (a === 'find') {
+        navigateTo('track', d.no.trim());
+        return;
+      }
+
+      if (a === 'new') {
+        if (!d.no.trim() || !d.name.trim() || !d.addr.trim() || !d.time)
+          return say('Saqlanmadi: maydon bo‘sh. Barcha maydonlarni to‘ldiring.', 'bad');
+        if (O.some(x => x.no === d.no.trim()))
+          return say('Saqlanmadi: bu raqam band. Boshqa raqam kiriting.', 'bad');
+        const n = { ...d, no: d.no.trim(), st: 'Yangi', h: [] };
+        log(n, 'Buyurtma yaratildi');
+        O.unshift(n);
+      }
+
+      if (a === 'assign') { o.st = 'Biriktirildi'; o.c = d.c; log(o, 'Kuryer biriktirildi: ' + d.c); }
+      if (a === 'pick')   { o.st = 'Olib ketildi'; log(o, 'Kuryer jo‘natmani olib ketdi'); }
+      if (a === 'done')   { o.st = 'Topshirildi'; log(o, 'Jo‘natma topshirildi'); }
+      if (a === 'fail') {
+        if (!d.why) return say('Rad etildi: sabab tanlanmagan. Sababni tanlab, qayta bosing.', 'bad');
+        o.st = 'Bajarilmadi';
+        o.why = d.why;
+        log(o, 'Urinish bajarilmadi: ' + d.why);
+      }
+      if (a === 'again') {
+        const r = reschedule({ status: 'failed', time: o.time, history: [] }, d.time);
+        if (!r.ok) return say('Rad etildi: ' + r.reason, 'bad');
+        o.old = o.time;
+        o.time = r.order.time;
+        o.st = 'Qayta rejalashtirildi';
+        log(o, 'Yangi vaqt: ' + fmt(d.time));
+      }
+
+      save();
+      render();
+      say('Qabul qilindi. Holat: ' + (o || O[0]).st, 'ok');
+    });
+
+    addEventListener('hashchange', () => {
+      syncFromHash();
+      render();
+    });
+
+    syncFromHash();
+    render();
+  </script>
+</body>
+</html>
