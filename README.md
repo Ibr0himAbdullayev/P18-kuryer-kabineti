@@ -27,3 +27,5 @@ Lokal ochish: `python -m http.server 8000`, so‘ng http://localhost:8000 (fayln
 Qabul va rad holati: Sotuvchi → Dispetcher → Kuryer (urinish bajarilmadi) → Dispetcher. Bo‘sh yoki o‘tgan vaqt rad etiladi, kelgusi vaqt saqlanadi.
 
 [CI/CD va rollback](docs/cicd.md) · [Retrospektiva](docs/retrospektiva.md)
+
+Ekranlar: [galereya](docs/ekranlar-galereya.md)
